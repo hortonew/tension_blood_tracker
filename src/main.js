@@ -866,6 +866,119 @@ async function updateCharts(readings) {
     });
 }
 
+// Export Functions
+async function exportToCSV() {
+    try {
+        // Check if running on Android using user agent
+        const isAndroid = /Android/i.test(navigator.userAgent);
+
+        // Android saves directly to Downloads with auto-generated filename
+        if (isAndroid) {
+            // Generate a default filename
+            const now = new Date();
+            const timestamp = now.toISOString().split('T')[0] + '_' +
+                now.toTimeString().split(' ')[0].replace(/:/g, '');
+            const defaultName = `blood-pressure-readings-${timestamp}.csv`;
+
+            // Ask user to confirm or edit the filename
+            const fileName = window.prompt(
+                'Export will save to Downloads folder.\n\nFilename:',
+                defaultName
+            );
+
+            if (!fileName || fileName.trim() === '') {
+                return; // User cancelled or entered empty name
+            }
+
+            // Ensure .csv extension
+            const finalName = fileName.trim().endsWith('.csv') ? fileName.trim() : fileName.trim() + '.csv';
+
+            const result = await invoke('export_to_csv_android', { fileName: finalName });
+            alert(result);
+            return;
+        }
+
+        // Desktop platforms use file picker
+        const { save } = window.__TAURI__.dialog;
+
+        // Open save dialog
+        const filePath = await save({
+            defaultPath: `blood-pressure-readings-${new Date().toISOString().split('T')[0]}.csv`,
+            filters: [{
+                name: 'CSV File',
+                extensions: ['csv']
+            }]
+        });
+
+        if (!filePath) {
+            return; // User cancelled
+        }
+
+        // Call Rust command to export
+        const result = await invoke('export_to_csv', { filePath });
+        alert(result);
+    } catch (error) {
+        console.error('Error exporting to CSV:', error);
+        alert('Failed to export to CSV: ' + error);
+    }
+}
+
+async function exportToPDF() {
+    try {
+        // Check if running on Android using user agent
+        const isAndroid = /Android/i.test(navigator.userAgent);
+
+        // Android saves directly to Downloads with auto-generated filename
+        if (isAndroid) {
+            // Generate a default filename
+            const now = new Date();
+            const timestamp = now.toISOString().split('T')[0] + '_' +
+                now.toTimeString().split(' ')[0].replace(/:/g, '');
+            const defaultName = `blood-pressure-report-${timestamp}.pdf`;
+
+            // Ask user to confirm or edit the filename
+            const fileName = window.prompt(
+                'Export will save to Downloads folder.\n\nFilename:',
+                defaultName
+            );
+
+            if (!fileName || fileName.trim() === '') {
+                return; // User cancelled or entered empty name
+            }
+
+            // Ensure .pdf extension
+            const finalName = fileName.trim().endsWith('.pdf') ? fileName.trim() : fileName.trim() + '.pdf';
+
+            const result = await invoke('export_to_pdf_android', { fileName: finalName });
+            alert(result);
+            return;
+        }
+
+        // Desktop platforms use file picker
+        const { save } = window.__TAURI__.dialog;
+
+        // Open save dialog
+        const filePath = await save({
+            defaultPath: `blood-pressure-report-${new Date().toISOString().split('T')[0]}.pdf`,
+            filters: [{
+                name: 'PDF File',
+                extensions: ['pdf']
+            }]
+        });
+
+        if (!filePath) {
+            return; // User cancelled
+        }
+
+        // Call Rust command to export
+        const result = await invoke('export_to_pdf', { filePath });
+        alert(result);
+    } catch (error) {
+        console.error('Error exporting to PDF:', error);
+        alert('Failed to export to PDF: ' + error);
+    }
+}
+
 // Initialize
 window.addEventListener("DOMContentLoaded", () => {
     // Get DOM elements
@@ -887,6 +1000,10 @@ window.addEventListener("DOMContentLoaded", () => {
     // Event listeners - Pagination
     document.getElementById('prev-page-btn').addEventListener('click', prevPage);
     document.getElementById('next-page-btn').addEventListener('click', nextPage);
+
+    // Event listeners - Export
+    document.getElementById('export-csv-btn').addEventListener('click', exportToCSV);
+    document.getElementById('export-pdf-btn').addEventListener('click', exportToPDF);
 
     // Event listeners - Reading Form
     readingForm.addEventListener('submit', saveReading);
