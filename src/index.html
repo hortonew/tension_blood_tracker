@@ -157,8 +157,39 @@
               <button type="submit">Save Settings</button>
             </div>
           </form>
+          
+          <!-- Data Management Section -->
+          <div class="data-management-section">
+            <h3>Data Management</h3>
+            <p class="form-description">Backup and restore your blood pressure data.</p>
+            
+            <div class="data-actions">
+              <button type="button" id="export-data-btn" class="secondary">
+                💾 Export All Data
+              </button>
+              <button type="button" id="import-data-btn" class="secondary">
+                📥 Import Data
+              </button>
+            </div>
+            
+            <p class="warning-text">
+              ⚠️ Warning: Importing data will overwrite all existing readings and settings.
+            </p>
+          </div>
         </div>
       </div>
+
+        <!-- Import Confirmation Modal -->
+        <div id="import-confirm-modal" class="modal-overlay hidden">
+          <div class="modal">
+            <h3>Import Data?</h3>
+            <p>This will overwrite all existing readings and settings. Continue?</p>
+            <div class="modal-actions">
+              <button id="cancel-import-btn" class="secondary">Cancel</button>
+              <button id="confirm-import-btn" class="danger">Import</button>
+            </div>
+          </div>
+        </div>
 
       <!-- Stats/Trends View -->
       <div id="stats-view" class="hidden">

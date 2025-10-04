@@ -1005,6 +1005,154 @@ async function exportToPDF() {
     }
 }
 
+// Export all data
+async function exportAllData() {
+    try {
+        // Check if running on Android using user agent
+        const isAndroid = /Android/i.test(navigator.userAgent);
+
+        if (isAndroid) {
+            // Generate a default filename
+            const now = new Date();
+            const timestamp = now.toISOString().split('T')[0] + '_' +
+                now.toTimeString().split(' ')[0].replace(/:/g, '');
+            const defaultName = `bp-backup-${timestamp}.json`;
+
+            // Ask user to confirm or edit the filename
+            const fileName = window.prompt(
+                'Export will save to Downloads folder.\n\nFilename:',
+                defaultName
+            );
+
+            if (!fileName || fileName.trim() === '') {
+                return; // User cancelled or entered empty name
+            }
+
+            // Ensure .json extension
+            const finalName = fileName.trim().endsWith('.json') ? fileName.trim() : fileName.trim() + '.json';
+
+            // Call Android-specific export
+            const result = await invoke('export_data_android', { fileName: finalName });
+            alert(result);
+            return;
+        }
+
+        // Desktop platforms use file picker
+        const { save } = window.__TAURI__.dialog;
+
+        // Open save dialog
+        const filePath = await save({
+            defaultPath: `bp-backup-${new Date().toISOString().split('T')[0]}.json`,
+            filters: [{
+                name: 'JSON File',
+                extensions: ['json']
+            }]
+        });
+
+        if (!filePath) {
+            return; // User cancelled
+        }
+
+        // Call Rust command to export
+        const result = await invoke('export_data', { filePath });
+        alert(result);
+    } catch (error) {
+        console.error('Error exporting data:', error);
+        alert('Failed to export data: ' + error);
+    }
+}
+
+// Import all data
+let isImporting = false;
+let pendingImportPath = null; // desktop path or android file object reference
+
+function showImportConfirm(onConfirm) {
+    const modal = document.getElementById('import-confirm-modal');
+    modal.classList.remove('hidden');
+    const cancelBtn = document.getElementById('cancel-import-btn');
+    const confirmBtn = document.getElementById('confirm-import-btn');
+
+    const cleanup = () => {
+        modal.classList.add('hidden');
+        cancelBtn.removeEventListener('click', handleCancel);
+        confirmBtn.removeEventListener('click', handleConfirm);
+    };
+    const handleCancel = () => {
+        pendingImportPath = null;
+        isImporting = false;
+        cleanup();
+    };
+    const handleConfirm = async () => {
+        cleanup();
+        await onConfirm();
+    };
+    cancelBtn.addEventListener('click', handleCancel, { once: true });
+    confirmBtn.addEventListener('click', handleConfirm, { once: true });
+}
+
+async function importAllData() {
+    if (isImporting) return;
+    isImporting = true;
+
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    if (isAndroid) {
+        // Create chooser first, then confirm with custom modal before processing
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';
+        input.addEventListener('change', () => {
+            const file = input.files[0];
+            if (!file) { isImporting = false; input.remove(); return; }
+            pendingImportPath = file; // store file object
+            showImportConfirm(async () => {
+                try {
+                    const jsonContent = await pendingImportPath.text();
+                    const result = await invoke('import_data_android', { jsonContent });
+                    alert(result);
+                    setTimeout(() => { loadReadings(); loadConfig(); }, 100);
+                } catch (e) {
+                    console.error('Import failed:', e);
+                    alert('Failed to import data: ' + e);
+                } finally {
+                    pendingImportPath = null;
+                    isImporting = false;
+                    input.remove();
+                }
+            });
+        }, { once: true });
+        input.click();
+        return;
+    }
+
+    // Desktop
+    try {
+        const { open } = window.__TAURI__.dialog;
+        const filePath = await open({
+            filters: [{ name: 'JSON File', extensions: ['json'] }]
+        });
+        if (!filePath) { isImporting = false; return; }
+        pendingImportPath = filePath;
+        showImportConfirm(async () => {
+            try {
+                const result = await invoke('import_data', { filePath: pendingImportPath });
+                alert(result);
+                setTimeout(() => { loadReadings(); loadConfig(); }, 100);
+            } catch (e) {
+                console.error('Import failed:', e);
+                alert('Failed to import data: ' + e);
+            } finally {
+                pendingImportPath = null;
+                isImporting = false;
+            }
+        });
+    } catch (error) {
+        console.error('Error selecting file:', error);
+        alert('Failed to start import: ' + error);
+        isImporting = false;
+    }
+}
+
 // Initialize
 window.addEventListener("DOMContentLoaded", () => {
     // Get DOM elements
@@ -1030,6 +1178,10 @@ window.addEventListener("DOMContentLoaded", () => {
     // Event listeners - Export
     document.getElementById('export-csv-btn').addEventListener('click', exportToCSV);
     document.getElementById('export-pdf-btn').addEventListener('click', exportToPDF);
+
+    // Event listeners - Data Management
+    document.getElementById('export-data-btn').addEventListener('click', exportAllData);
+    document.getElementById('import-data-btn').addEventListener('click', importAllData);
 
     // Event listeners - Reading Form
     readingForm.addEventListener('submit', saveReading);

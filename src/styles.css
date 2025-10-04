@@ -236,6 +236,79 @@ label {
     flex: 1;
 }
 
+/* Data Management Section */
+.data-management-section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+}
+
+.data-management-section h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.data-actions {
+    display: flex;
+    gap: 1rem;
+    margin: 1.5rem 0;
+}
+
+.data-actions button {
+    flex: 1;
+}
+
+.warning-text {
+    color: #f59e0b;
+    font-size: 0.875rem;
+    margin-top: 1rem;
+    padding: 0.75rem;
+    background-color: rgba(245, 158, 11, 0.1);
+    border-radius: 0.5rem;
+    border-left: 3px solid #f59e0b;
+}
+
+/* Modal (reuse existing styles if defined elsewhere) */
+.modal-overlay.hidden {
+    display: none;
+}
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+}
+
+.modal {
+    background: var(--surface);
+    padding: 2rem;
+    border-radius: 0.75rem;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+}
+
+.modal h3 {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    font-size: 1.25rem;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.modal-actions button {
+    flex: 1;
+}
+
 /* Empty State */
 .empty-state {
     text-align: center;
@@ -515,6 +588,10 @@ label {
 
     .form-row {
         grid-template-columns: 1fr;
+    }
+
+    .data-actions {
+        flex-direction: column;
     }
 
     .compact-readings-table {
