@@ -3,11 +3,14 @@ const { invoke } = window.__TAURI__.core;
 // State
 let currentReadingId = null;
 let readingToDelete = null;
+let bpChart = null;
+let pulseChart = null;
 
 // DOM Elements
 let readingsView;
 let readingFormView;
 let configView;
+let statsView;
 let readingsContainer;
 let readingForm;
 let configForm;
@@ -112,6 +115,7 @@ function showReadingsView() {
     readingsView.classList.remove('hidden');
     readingFormView.classList.add('hidden');
     configView.classList.add('hidden');
+    statsView.classList.add('hidden');
     loadReadings();
 }
 
@@ -119,7 +123,16 @@ function showConfigView() {
     readingsView.classList.add('hidden');
     readingFormView.classList.add('hidden');
     configView.classList.remove('hidden');
+    statsView.classList.add('hidden');
     loadConfig();
+}
+
+function showStatsView() {
+    readingsView.classList.add('hidden');
+    readingFormView.classList.add('hidden');
+    configView.classList.add('hidden');
+    statsView.classList.remove('hidden');
+    loadStats();
 }
 
 function showAddForm() {
@@ -135,6 +148,7 @@ function showAddForm() {
     readingsView.classList.add('hidden');
     readingFormView.classList.remove('hidden');
     configView.classList.add('hidden');
+    statsView.classList.add('hidden');
 }
 
 async function editReading(id) {
@@ -153,6 +167,7 @@ async function editReading(id) {
         readingsView.classList.add('hidden');
         readingFormView.classList.remove('hidden');
         configView.classList.add('hidden');
+        statsView.classList.add('hidden');
     } catch (error) {
         console.error('Error loading reading:', error);
         alert('Failed to load reading: ' + error);
@@ -287,12 +302,175 @@ async function saveConfig(event) {
     }
 }
 
+// Stats Operations
+async function loadStats() {
+    try {
+        const allReadings = await invoke('get_all_readings');
+        const dateRange = parseInt(document.getElementById('date-range-filter').value);
+
+        // Filter readings by date range
+        let readings = allReadings;
+        if (dateRange !== 'all') {
+            const cutoffDate = new Date();
+            cutoffDate.setDate(cutoffDate.getDate() - dateRange);
+            readings = allReadings.filter(r => new Date(r.timestamp) >= cutoffDate);
+        }
+
+        if (readings.length === 0) {
+            updateStatsUI([], allReadings.length);
+            return;
+        }
+
+        updateStatsUI(readings, allReadings.length);
+        updateCharts(readings);
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+function updateStatsUI(readings, totalCount) {
+    if (readings.length === 0) {
+        document.getElementById('avg-systolic').textContent = '--';
+        document.getElementById('avg-diastolic').textContent = '--';
+        document.getElementById('avg-pulse').textContent = '--';
+        document.getElementById('total-readings').textContent = totalCount;
+        document.getElementById('min-systolic').textContent = '--';
+        document.getElementById('max-systolic').textContent = '--';
+        document.getElementById('min-diastolic').textContent = '--';
+        document.getElementById('max-diastolic').textContent = '--';
+        document.getElementById('min-pulse').textContent = '--';
+        document.getElementById('max-pulse').textContent = '--';
+        return;
+    }
+
+    // Calculate averages
+    const avgSystolic = Math.round(readings.reduce((sum, r) => sum + r.systolic, 0) / readings.length);
+    const avgDiastolic = Math.round(readings.reduce((sum, r) => sum + r.diastolic, 0) / readings.length);
+    const avgPulse = Math.round(readings.reduce((sum, r) => sum + r.pulse, 0) / readings.length);
+
+    // Calculate min/max
+    const systolicValues = readings.map(r => r.systolic);
+    const diastolicValues = readings.map(r => r.diastolic);
+    const pulseValues = readings.map(r => r.pulse);
+
+    const minSystolic = Math.min(...systolicValues);
+    const maxSystolic = Math.max(...systolicValues);
+    const minDiastolic = Math.min(...diastolicValues);
+    const maxDiastolic = Math.max(...diastolicValues);
+    const minPulse = Math.min(...pulseValues);
+    const maxPulse = Math.max(...pulseValues);
+
+    // Update UI
+    document.getElementById('avg-systolic').textContent = avgSystolic;
+    document.getElementById('avg-diastolic').textContent = avgDiastolic;
+    document.getElementById('avg-pulse').textContent = avgPulse;
+    document.getElementById('total-readings').textContent = totalCount;
+
+    document.getElementById('min-systolic').textContent = minSystolic;
+    document.getElementById('max-systolic').textContent = maxSystolic;
+    document.getElementById('min-diastolic').textContent = minDiastolic;
+    document.getElementById('max-diastolic').textContent = maxDiastolic;
+    document.getElementById('min-pulse').textContent = minPulse;
+    document.getElementById('max-pulse').textContent = maxPulse;
+}
+
+function updateCharts(readings) {
+    // Sort by timestamp ascending for charts
+    const sortedReadings = [...readings].sort((a, b) =>
+        new Date(a.timestamp) - new Date(b.timestamp)
+    );
+
+    const labels = sortedReadings.map(r => {
+        const date = new Date(r.timestamp);
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    });
+
+    const systolicData = sortedReadings.map(r => r.systolic);
+    const diastolicData = sortedReadings.map(r => r.diastolic);
+    const pulseData = sortedReadings.map(r => r.pulse);
+
+    // Chart configuration
+    const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                labels: {
+                    color: '#e6f1ef'
+                }
+            }
+        },
+        scales: {
+            x: {
+                ticks: { color: '#9fb0b8' },
+                grid: { color: '#1f2d36' }
+            },
+            y: {
+                ticks: { color: '#9fb0b8' },
+                grid: { color: '#1f2d36' }
+            }
+        }
+    };
+
+    // Blood Pressure Chart
+    const bpCtx = document.getElementById('bp-chart').getContext('2d');
+    if (bpChart) {
+        bpChart.destroy();
+    }
+    bpChart = new Chart(bpCtx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Systolic',
+                    data: systolicData,
+                    borderColor: '#14b8a6',
+                    backgroundColor: 'rgba(20, 184, 166, 0.1)',
+                    tension: 0.3
+                },
+                {
+                    label: 'Diastolic',
+                    data: diastolicData,
+                    borderColor: '#0d9488',
+                    backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                    tension: 0.3
+                }
+            ]
+        },
+        options: chartOptions
+    });
+
+    // Pulse Chart
+    const pulseCtx = document.getElementById('pulse-chart').getContext('2d');
+    if (pulseChart) {
+        pulseChart.destroy();
+    }
+    pulseChart = new Chart(pulseCtx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Pulse (bpm)',
+                    data: pulseData,
+                    borderColor: '#14b8a6',
+                    backgroundColor: 'rgba(20, 184, 166, 0.1)',
+                    tension: 0.3
+                }
+            ]
+        },
+        options: chartOptions
+    });
+}
+
 // Initialize
 window.addEventListener("DOMContentLoaded", () => {
     // Get DOM elements
     readingsView = document.getElementById('readings-view');
     readingFormView = document.getElementById('reading-form-view');
     configView = document.getElementById('config-view');
+    statsView = document.getElementById('stats-view');
     readingsContainer = document.getElementById('readings-container');
     readingForm = document.getElementById('reading-form');
     configForm = document.getElementById('config-form');
@@ -300,6 +478,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
     // Event listeners - Navigation
     document.getElementById('view-readings-btn').addEventListener('click', showReadingsView);
+    document.getElementById('view-stats-btn').addEventListener('click', showStatsView);
     document.getElementById('view-config-btn').addEventListener('click', showConfigView);
     document.getElementById('add-reading-btn').addEventListener('click', showAddForm);
 
@@ -310,6 +489,9 @@ window.addEventListener("DOMContentLoaded", () => {
     // Event listeners - Config Form
     configForm.addEventListener('submit', saveConfig);
     document.getElementById('config-cancel-btn').addEventListener('click', showReadingsView);
+
+    // Event listeners - Stats
+    document.getElementById('date-range-filter').addEventListener('change', loadStats);
 
     // Event listeners - Delete Modal
     document.getElementById('cancel-delete-btn').addEventListener('click', hideDeleteModal);

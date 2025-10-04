@@ -5,6 +5,7 @@
     <link rel="stylesheet" href="styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Blood Pressure Tracker</title>
+    <script src="/assets/vendor/chart.umd.js"></script>
     <script type="module" src="/main.js" defer></script>
   </head>
 
@@ -15,6 +16,7 @@
         <h1>Blood Pressure Tracker</h1>
         <div class="nav">
           <button id="view-readings-btn">Readings</button>
+          <button id="view-stats-btn" class="secondary">Trends</button>
           <button id="view-config-btn" class="secondary">Settings</button>
         </div>
       </div>
@@ -144,6 +146,112 @@
               <button type="submit">Save Settings</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- Stats/Trends View -->
+      <div id="stats-view" class="hidden">
+        <div class="stats-header">
+          <h2>Trends & Analytics</h2>
+          <div class="stats-filters">
+            <select id="date-range-filter">
+              <option value="7">Last 7 Days</option>
+              <option value="30" selected>Last 30 Days</option>
+              <option value="90">Last 90 Days</option>
+              <option value="180">Last 6 Months</option>
+              <option value="365">Last Year</option>
+              <option value="all">All Time</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Summary Statistics -->
+        <div class="stats-summary">
+          <div class="stat-card">
+            <div class="stat-label">Average Systolic</div>
+            <div class="stat-value" id="avg-systolic">--</div>
+            <div class="stat-unit">mmHg</div>
+          </div>
+          
+          <div class="stat-card">
+            <div class="stat-label">Average Diastolic</div>
+            <div class="stat-value" id="avg-diastolic">--</div>
+            <div class="stat-unit">mmHg</div>
+          </div>
+          
+          <div class="stat-card">
+            <div class="stat-label">Average Pulse</div>
+            <div class="stat-value" id="avg-pulse">--</div>
+            <div class="stat-unit">bpm</div>
+          </div>
+          
+          <div class="stat-card">
+            <div class="stat-label">Total Readings</div>
+            <div class="stat-value" id="total-readings">--</div>
+            <div class="stat-unit">entries</div>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-container">
+          <div class="chart-section">
+            <h3>Blood Pressure Over Time</h3>
+            <div class="chart-wrapper">
+              <canvas id="bp-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-section">
+            <h3>Pulse Rate Over Time</h3>
+            <div class="chart-wrapper">
+              <canvas id="pulse-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Min/Max Stats -->
+        <div class="minmax-stats">
+          <div class="minmax-card">
+            <h4>Systolic Range</h4>
+            <div class="minmax-values">
+              <div class="minmax-item">
+                <span class="minmax-label">Min:</span>
+                <span class="minmax-number" id="min-systolic">--</span>
+              </div>
+              <div class="minmax-item">
+                <span class="minmax-label">Max:</span>
+                <span class="minmax-number" id="max-systolic">--</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="minmax-card">
+            <h4>Diastolic Range</h4>
+            <div class="minmax-values">
+              <div class="minmax-item">
+                <span class="minmax-label">Min:</span>
+                <span class="minmax-number" id="min-diastolic">--</span>
+              </div>
+              <div class="minmax-item">
+                <span class="minmax-label">Max:</span>
+                <span class="minmax-number" id="max-diastolic">--</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="minmax-card">
+            <h4>Pulse Range</h4>
+            <div class="minmax-values">
+              <div class="minmax-item">
+                <span class="minmax-label">Min:</span>
+                <span class="minmax-number" id="min-pulse">--</span>
+              </div>
+              <div class="minmax-item">
+                <span class="minmax-label">Max:</span>
+                <span class="minmax-number" id="max-pulse">--</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
