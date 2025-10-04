@@ -7,8 +7,10 @@ let readingToDelete = null;
 // DOM Elements
 let readingsView;
 let readingFormView;
+let configView;
 let readingsContainer;
 let readingForm;
+let configForm;
 let deleteModal;
 
 // Helper Functions
@@ -109,7 +111,15 @@ function createEmptyState() {
 function showReadingsView() {
     readingsView.classList.remove('hidden');
     readingFormView.classList.add('hidden');
+    configView.classList.add('hidden');
     loadReadings();
+}
+
+function showConfigView() {
+    readingsView.classList.add('hidden');
+    readingFormView.classList.add('hidden');
+    configView.classList.remove('hidden');
+    loadConfig();
 }
 
 function showAddForm() {
@@ -124,6 +134,7 @@ function showAddForm() {
 
     readingsView.classList.add('hidden');
     readingFormView.classList.remove('hidden');
+    configView.classList.add('hidden');
 }
 
 async function editReading(id) {
@@ -141,6 +152,7 @@ async function editReading(id) {
 
         readingsView.classList.add('hidden');
         readingFormView.classList.remove('hidden');
+        configView.classList.add('hidden');
     } catch (error) {
         console.error('Error loading reading:', error);
         alert('Failed to load reading: ' + error);
@@ -228,22 +240,76 @@ async function deleteReading() {
     }
 }
 
+// Config Operations
+async function loadConfig() {
+    try {
+        const config = await invoke('get_config');
+
+        if (config) {
+            document.getElementById('config-height').value = config.height;
+            document.getElementById('config-height-unit').value = config.height_unit;
+            document.getElementById('config-weight').value = config.weight;
+            document.getElementById('config-weight-unit').value = config.weight_unit;
+            document.getElementById('config-age').value = config.age;
+            document.getElementById('config-gender').value = config.gender;
+        }
+    } catch (error) {
+        console.error('Error loading config:', error);
+        // It's okay if there's no config yet
+    }
+}
+
+async function saveConfig(event) {
+    event.preventDefault();
+
+    const height = parseFloat(document.getElementById('config-height').value);
+    const heightUnit = document.getElementById('config-height-unit').value;
+    const weight = parseFloat(document.getElementById('config-weight').value);
+    const weightUnit = document.getElementById('config-weight-unit').value;
+    const age = parseInt(document.getElementById('config-age').value);
+    const gender = document.getElementById('config-gender').value;
+
+    try {
+        await invoke('save_config', {
+            height,
+            heightUnit,
+            weight,
+            weightUnit,
+            age,
+            gender
+        });
+
+        alert('Settings saved successfully!');
+        showReadingsView();
+    } catch (error) {
+        console.error('Error saving config:', error);
+        alert('Failed to save settings: ' + error);
+    }
+}
+
 // Initialize
 window.addEventListener("DOMContentLoaded", () => {
     // Get DOM elements
     readingsView = document.getElementById('readings-view');
     readingFormView = document.getElementById('reading-form-view');
+    configView = document.getElementById('config-view');
     readingsContainer = document.getElementById('readings-container');
     readingForm = document.getElementById('reading-form');
+    configForm = document.getElementById('config-form');
     deleteModal = document.getElementById('delete-modal');
 
     // Event listeners - Navigation
     document.getElementById('view-readings-btn').addEventListener('click', showReadingsView);
+    document.getElementById('view-config-btn').addEventListener('click', showConfigView);
     document.getElementById('add-reading-btn').addEventListener('click', showAddForm);
 
-    // Event listeners - Form
+    // Event listeners - Reading Form
     readingForm.addEventListener('submit', saveReading);
     document.getElementById('cancel-btn').addEventListener('click', showReadingsView);
+
+    // Event listeners - Config Form
+    configForm.addEventListener('submit', saveConfig);
+    document.getElementById('config-cancel-btn').addEventListener('click', showReadingsView);
 
     // Event listeners - Delete Modal
     document.getElementById('cancel-delete-btn').addEventListener('click', hideDeleteModal);

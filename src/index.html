@@ -85,6 +85,67 @@
           </div>
         </div>
       </div>
+
+      <!-- Configuration/Settings View -->
+      <div id="config-view" class="hidden">
+        <div class="form-section">
+          <h2>User Settings</h2>
+          <p class="form-description">Configure your personal information for better health tracking.</p>
+          
+          <form id="config-form">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="config-height">Height</label>
+                <input type="number" id="config-height" step="0.1" placeholder="70" required min="1" max="300">
+              </div>
+              
+              <div class="form-group">
+                <label for="config-height-unit">Unit</label>
+                <select id="config-height-unit" required>
+                  <option value="in">Inches</option>
+                  <option value="cm">Centimeters</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="config-weight">Weight</label>
+                <input type="number" id="config-weight" step="0.1" placeholder="150" required min="1" max="1000">
+              </div>
+              
+              <div class="form-group">
+                <label for="config-weight-unit">Unit</label>
+                <select id="config-weight-unit" required>
+                  <option value="lbs">Pounds</option>
+                  <option value="kg">Kilograms</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="config-age">Age</label>
+              <input type="number" id="config-age" placeholder="30" required min="1" max="150">
+            </div>
+
+            <div class="form-group">
+              <label for="config-gender">Gender</label>
+              <select id="config-gender" required>
+                <option value="">Select...</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+                <option value="prefer_not_to_say">Prefer not to say</option>
+              </select>
+            </div>
+            
+            <div class="form-actions">
+              <button type="button" id="config-cancel-btn" class="secondary">Back to Readings</button>
+              <button type="submit">Save Settings</button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </body>
 </html>

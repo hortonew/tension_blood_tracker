@@ -116,7 +116,8 @@ button.danger:hover {
 
 /* Form Elements */
 input,
-textarea {
+textarea,
+select {
     background-color: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
@@ -129,7 +130,8 @@ textarea {
 }
 
 input:focus,
-textarea:focus {
+textarea:focus,
+select:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--ring);
@@ -138,6 +140,11 @@ textarea:focus {
 input::placeholder,
 textarea::placeholder {
     color: var(--muted);
+}
+
+select option {
+    background-color: var(--surface);
+    color: var(--text);
 }
 
 label {
@@ -254,7 +261,13 @@ label {
 .form-section h2 {
     font-size: 1.5rem;
     font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.form-description {
+    color: var(--muted);
     margin-bottom: 1.5rem;
+    font-size: 0.875rem;
 }
 
 .form-group {
@@ -265,6 +278,13 @@ label {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 1rem;
+}
+
+.form-row-2 {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
 }
 
 .form-actions {

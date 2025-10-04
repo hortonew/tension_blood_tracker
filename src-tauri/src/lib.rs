@@ -32,11 +32,12 @@ pub struct AppState {
 }
 
 fn get_db_path() -> PathBuf {
-    if let Some(proj_dirs) = ProjectDirs::from("com", "erikhorton", "blood_pressure_tracker") {
+    if let Some(proj_dirs) = ProjectDirs::from("", "", "BloodPressureTracker") {
         let data_dir = proj_dirs.data_dir();
         std::fs::create_dir_all(data_dir).unwrap();
         data_dir.join("bp_tracker.db")
     } else {
+        // Fallback to current directory if platform directories aren't available
         PathBuf::from("bp_tracker.db")
     }
 }
@@ -192,6 +193,54 @@ fn delete_reading(state: tauri::State<AppState>, id: String) -> Result<(), Strin
     Ok(())
 }
 
+#[tauri::command]
+fn save_config(
+    state: tauri::State<AppState>,
+    height: f32,
+    height_unit: String,
+    weight: f32,
+    weight_unit: String,
+    age: u32,
+    gender: String,
+) -> Result<(), String> {
+    let db = state.db.lock().unwrap();
+
+    // Use INSERT OR REPLACE to handle both insert and update
+    db.execute(
+        "INSERT OR REPLACE INTO user_config (id, height, height_unit, weight, weight_unit, age, gender) 
+         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)",
+        params![height, &height_unit, weight, &weight_unit, age, &gender],
+    ).map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+#[tauri::command]
+fn get_config(state: tauri::State<AppState>) -> Result<Option<UserConfig>, String> {
+    let db = state.db.lock().unwrap();
+
+    let result = db.query_row(
+        "SELECT height, height_unit, weight, weight_unit, age, gender FROM user_config WHERE id = 1",
+        [],
+        |row| {
+            Ok(UserConfig {
+                height: row.get(0)?,
+                height_unit: row.get(1)?,
+                weight: row.get(2)?,
+                weight_unit: row.get(3)?,
+                age: row.get(4)?,
+                gender: row.get(5)?,
+            })
+        },
+    );
+
+    match result {
+        Ok(config) => Ok(Some(config)),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let conn = init_database().expect("Failed to initialize database");
@@ -207,6 +256,8 @@ pub fn run() {
             get_reading,
             update_reading,
             delete_reading,
+            save_config,
+            get_config,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
