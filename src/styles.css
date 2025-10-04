@@ -730,6 +730,172 @@ label {
     background-color: var(--surface-2);
 }
 
+/* Print Styles for PDF Export */
+@media print {
+    body {
+        background-color: white;
+        color: black;
+    }
+
+    .container {
+        max-width: 100%;
+        padding: 1rem;
+    }
+
+    /* Hide everything except stats view when printing */
+    #readings-view,
+    #reading-form-view,
+    #config-view,
+    .header,
+    .stats-filters {
+        display: none !important;
+    }
+
+    #stats-view {
+        display: block !important;
+    }
+
+    /* Print title styling */
+    .print-title {
+        text-align: center;
+        margin-bottom: 2rem;
+        padding-bottom: 1rem;
+        border-bottom: 2px solid #333;
+    }
+
+    .print-title h1 {
+        color: #000;
+        margin-bottom: 0.5rem;
+        font-size: 1.5rem;
+    }
+
+    .print-title p {
+        color: #666;
+        font-size: 0.875rem;
+    }
+
+    /* Stats styling for print */
+    .stats-header h2 {
+        color: #000;
+        margin-bottom: 1rem;
+    }
+
+    .stats-summary {
+        margin-bottom: 1.5rem;
+        page-break-inside: avoid;
+    }
+
+    .stat-card {
+        background-color: #f5f5f5;
+        border: 1px solid #ddd;
+        break-inside: avoid;
+    }
+
+    .stat-label {
+        color: #666;
+    }
+
+    .stat-value {
+        color: #000;
+    }
+
+    .stat-unit {
+        color: #666;
+    }
+
+    /* Charts for print */
+    .charts-container {
+        page-break-inside: avoid;
+    }
+
+    .chart-section {
+        margin-bottom: 2rem;
+        page-break-inside: avoid;
+    }
+
+    .chart-section h3 {
+        color: #000;
+    }
+
+    .chart-wrapper {
+        background-color: white;
+        border: 1px solid #ddd;
+        padding: 1rem;
+    }
+
+    /* Min/Max stats for print */
+    .minmax-stats {
+        margin-top: 1.5rem;
+        page-break-inside: avoid;
+    }
+
+    .minmax-card {
+        background-color: #f5f5f5;
+        border: 1px solid #ddd;
+        break-inside: avoid;
+    }
+
+    .minmax-card h4 {
+        color: #000;
+    }
+
+    .minmax-label {
+        color: #666;
+    }
+
+    .minmax-number {
+        color: #000;
+    }
+
+    /* Time period stats for print */
+    .time-period-stats {
+        margin-top: 2rem;
+        page-break-before: always;
+    }
+
+    .time-period-stats h3 {
+        color: #000;
+        margin-bottom: 1rem;
+    }
+
+    .time-period-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+    }
+
+    .time-period-card {
+        background-color: #f5f5f5;
+        border: 1px solid #ddd;
+        break-inside: avoid;
+    }
+
+    .time-period-card h4 {
+        color: #000;
+    }
+
+    .time-period-item {
+        border-bottom: 1px solid #ddd;
+    }
+
+    .time-period-label {
+        color: #666;
+    }
+
+    .time-period-number {
+        color: #000;
+    }
+
+    .time-period-unit {
+        color: #666;
+    }
+
+    .time-period-count {
+        border-top: 1px solid #ddd;
+        color: #666;
+    }
+}
+
 .compact-col-date {
     font-size: 0.875rem;
     color: var(--text);

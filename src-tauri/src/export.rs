@@ -1,5 +1,7 @@
 use chrono::Utc;
 use log::info;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
 use tauri::State;
@@ -7,6 +9,14 @@ use tauri::State;
 use crate::db::AppState;
 use crate::readings::get_all_readings;
 use tauri::Manager; // for app.path() methods
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PeriodStat {
+    pub systolic: u32,
+    pub diastolic: u32,
+    pub pulse: u32,
+    pub count: usize,
+}
 
 #[tauri::command]
 pub async fn export_to_csv(state: State<'_, AppState>, file_path: String) -> Result<String, String> {
@@ -88,7 +98,11 @@ pub async fn export_to_csv_android(app: tauri::AppHandle, state: State<'_, AppSt
 }
 
 #[tauri::command]
-pub async fn export_to_pdf(state: State<'_, AppState>, file_path: String) -> Result<String, String> {
+pub async fn export_to_pdf(
+    state: State<'_, AppState>,
+    file_path: String,
+    period_stats: HashMap<String, Option<PeriodStat>>,
+) -> Result<String, String> {
     use printpdf::*;
     let readings = get_all_readings(state)?;
     let (doc, page1, layer1) = PdfDocument::new("Blood Pressure Readings", Mm(210.0), Mm(297.0), "Layer 1");
@@ -99,7 +113,9 @@ pub async fn export_to_pdf(state: State<'_, AppState>, file_path: String) -> Res
     let font_bold = doc
         .add_builtin_font(BuiltinFont::HelveticaBold)
         .map_err(|e| format!("Font error: {}", e))?;
-    layer.use_text("Blood Pressure Export Report", 24.0, Mm(20.0), Mm(270.0), &font_bold);
+
+    // Title
+    layer.use_text("Blood Pressure Trends Report", 24.0, Mm(20.0), Mm(270.0), &font_bold);
     layer.use_text(
         format!("Generated: {}", Utc::now().format("%Y-%m-%d %H:%M:%S")),
         12.0,
@@ -107,13 +123,28 @@ pub async fn export_to_pdf(state: State<'_, AppState>, file_path: String) -> Res
         Mm(260.0),
         &font,
     );
+
     let mut y = 240.0;
+
+    // Summary Statistics
     layer.use_text("Summary Statistics", 16.0, Mm(20.0), Mm(y), &font_bold);
     y -= 10.0;
     if !readings.is_empty() {
         let avg_sys: f32 = readings.iter().map(|r| r.systolic as f32).sum::<f32>() / readings.len() as f32;
         let avg_dia: f32 = readings.iter().map(|r| r.diastolic as f32).sum::<f32>() / readings.len() as f32;
         let avg_pulse: f32 = readings.iter().map(|r| r.pulse as f32).sum::<f32>() / readings.len() as f32;
+
+        let systolic_values: Vec<u32> = readings.iter().map(|r| r.systolic).collect();
+        let diastolic_values: Vec<u32> = readings.iter().map(|r| r.diastolic).collect();
+        let pulse_values: Vec<u32> = readings.iter().map(|r| r.pulse).collect();
+
+        let min_sys = systolic_values.iter().min().unwrap_or(&0);
+        let max_sys = systolic_values.iter().max().unwrap_or(&0);
+        let min_dia = diastolic_values.iter().min().unwrap_or(&0);
+        let max_dia = diastolic_values.iter().max().unwrap_or(&0);
+        let min_pulse = pulse_values.iter().min().unwrap_or(&0);
+        let max_pulse = pulse_values.iter().max().unwrap_or(&0);
+
         layer.use_text(format!("Total Readings: {}", readings.len()), 12.0, Mm(20.0), Mm(y), &font);
         y -= 6.0;
         layer.use_text(
@@ -125,8 +156,100 @@ pub async fn export_to_pdf(state: State<'_, AppState>, file_path: String) -> Res
         );
         y -= 6.0;
         layer.use_text(format!("Average Heart Rate: {:.0} bpm", avg_pulse), 12.0, Mm(20.0), Mm(y), &font);
+        y -= 10.0;
+
+        // Min/Max ranges
+        layer.use_text(
+            format!("Systolic Range: {} - {} mmHg", min_sys, max_sys),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 6.0;
+        layer.use_text(
+            format!("Diastolic Range: {} - {} mmHg", min_dia, max_dia),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 6.0;
+        layer.use_text(
+            format!("Pulse Range: {} - {} bpm", min_pulse, max_pulse),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
         y -= 15.0;
     }
+
+    // Time-of-Day Averages
+    layer.use_text("Averages by Time of Day", 16.0, Mm(20.0), Mm(y), &font_bold);
+    y -= 10.0;
+
+    // Morning stats
+    if let Some(Some(morning)) = period_stats.get("morning") {
+        layer.use_text("Morning (4am - 11am):", 12.0, Mm(20.0), Mm(y), &font_bold);
+        y -= 6.0;
+        layer.use_text(
+            format!(
+                "  BP: {}/{} mmHg  |  Pulse: {} bpm  |  {} readings",
+                morning.systolic, morning.diastolic, morning.pulse, morning.count
+            ),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 8.0;
+    } else {
+        layer.use_text("Morning (4am - 11am): No readings", 12.0, Mm(20.0), Mm(y), &font);
+        y -= 8.0;
+    }
+
+    // Daytime stats
+    if let Some(Some(daytime)) = period_stats.get("daytime") {
+        layer.use_text("Daytime (11am - 5pm):", 12.0, Mm(20.0), Mm(y), &font_bold);
+        y -= 6.0;
+        layer.use_text(
+            format!(
+                "  BP: {}/{} mmHg  |  Pulse: {} bpm  |  {} readings",
+                daytime.systolic, daytime.diastolic, daytime.pulse, daytime.count
+            ),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 8.0;
+    } else {
+        layer.use_text("Daytime (11am - 5pm): No readings", 12.0, Mm(20.0), Mm(y), &font);
+        y -= 8.0;
+    }
+
+    // Evening stats
+    if let Some(Some(evening)) = period_stats.get("evening") {
+        layer.use_text("Evening (5pm - 4am):", 12.0, Mm(20.0), Mm(y), &font_bold);
+        y -= 6.0;
+        layer.use_text(
+            format!(
+                "  BP: {}/{} mmHg  |  Pulse: {} bpm  |  {} readings",
+                evening.systolic, evening.diastolic, evening.pulse, evening.count
+            ),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 15.0;
+    } else {
+        layer.use_text("Evening (5pm - 4am): No readings", 12.0, Mm(20.0), Mm(y), &font);
+        y -= 15.0;
+    }
+
+    // Recent Readings
     layer.use_text("Recent Readings (Last 25)", 16.0, Mm(20.0), Mm(y), &font_bold);
     y -= 10.0;
     layer.use_text("Date & Time", 10.0, Mm(20.0), Mm(y), &font_bold);
@@ -156,11 +279,19 @@ pub async fn export_to_pdf(state: State<'_, AppState>, file_path: String) -> Res
         File::create(&file_path).map_err(|e| format!("Failed to create PDF file: {}", e))?,
     ))
     .map_err(|e| format!("Failed to save PDF: {}", e))?;
-    Ok(format!("Successfully exported {} readings", readings.len()))
+    Ok(format!(
+        "Successfully exported {} readings with time-of-day analysis",
+        readings.len()
+    ))
 }
 
 #[tauri::command]
-pub async fn export_to_pdf_android(app: tauri::AppHandle, state: State<'_, AppState>, file_name: String) -> Result<String, String> {
+pub async fn export_to_pdf_android(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    file_name: String,
+    period_stats: HashMap<String, Option<PeriodStat>>,
+) -> Result<String, String> {
     use printpdf::*;
     let readings = get_all_readings(state)?;
     let download_dir = {
@@ -197,7 +328,9 @@ pub async fn export_to_pdf_android(app: tauri::AppHandle, state: State<'_, AppSt
     let font_bold = doc
         .add_builtin_font(BuiltinFont::HelveticaBold)
         .map_err(|e| format!("Font error: {}", e))?;
-    layer.use_text("Blood Pressure Export Report", 24.0, Mm(20.0), Mm(270.0), &font_bold);
+
+    // Title
+    layer.use_text("Blood Pressure Trends Report", 24.0, Mm(20.0), Mm(270.0), &font_bold);
     layer.use_text(
         format!("Generated: {}", Utc::now().format("%Y-%m-%d %H:%M:%S")),
         12.0,
@@ -205,13 +338,28 @@ pub async fn export_to_pdf_android(app: tauri::AppHandle, state: State<'_, AppSt
         Mm(260.0),
         &font,
     );
+
     let mut y = 240.0;
+
+    // Summary Statistics
     layer.use_text("Summary Statistics", 16.0, Mm(20.0), Mm(y), &font_bold);
     y -= 10.0;
     if !readings.is_empty() {
         let avg_sys: f32 = readings.iter().map(|r| r.systolic as f32).sum::<f32>() / readings.len() as f32;
         let avg_dia: f32 = readings.iter().map(|r| r.diastolic as f32).sum::<f32>() / readings.len() as f32;
         let avg_pulse: f32 = readings.iter().map(|r| r.pulse as f32).sum::<f32>() / readings.len() as f32;
+
+        let systolic_values: Vec<u32> = readings.iter().map(|r| r.systolic).collect();
+        let diastolic_values: Vec<u32> = readings.iter().map(|r| r.diastolic).collect();
+        let pulse_values: Vec<u32> = readings.iter().map(|r| r.pulse).collect();
+
+        let min_sys = systolic_values.iter().min().unwrap_or(&0);
+        let max_sys = systolic_values.iter().max().unwrap_or(&0);
+        let min_dia = diastolic_values.iter().min().unwrap_or(&0);
+        let max_dia = diastolic_values.iter().max().unwrap_or(&0);
+        let min_pulse = pulse_values.iter().min().unwrap_or(&0);
+        let max_pulse = pulse_values.iter().max().unwrap_or(&0);
+
         layer.use_text(format!("Total Readings: {}", readings.len()), 12.0, Mm(20.0), Mm(y), &font);
         y -= 6.0;
         layer.use_text(
@@ -223,8 +371,100 @@ pub async fn export_to_pdf_android(app: tauri::AppHandle, state: State<'_, AppSt
         );
         y -= 6.0;
         layer.use_text(format!("Average Heart Rate: {:.0} bpm", avg_pulse), 12.0, Mm(20.0), Mm(y), &font);
+        y -= 10.0;
+
+        // Min/Max ranges
+        layer.use_text(
+            format!("Systolic Range: {} - {} mmHg", min_sys, max_sys),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 6.0;
+        layer.use_text(
+            format!("Diastolic Range: {} - {} mmHg", min_dia, max_dia),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 6.0;
+        layer.use_text(
+            format!("Pulse Range: {} - {} bpm", min_pulse, max_pulse),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
         y -= 15.0;
     }
+
+    // Time-of-Day Averages
+    layer.use_text("Averages by Time of Day", 16.0, Mm(20.0), Mm(y), &font_bold);
+    y -= 10.0;
+
+    // Morning stats
+    if let Some(Some(morning)) = period_stats.get("morning") {
+        layer.use_text("Morning (4am - 11am):", 12.0, Mm(20.0), Mm(y), &font_bold);
+        y -= 6.0;
+        layer.use_text(
+            format!(
+                "  BP: {}/{} mmHg  |  Pulse: {} bpm  |  {} readings",
+                morning.systolic, morning.diastolic, morning.pulse, morning.count
+            ),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 8.0;
+    } else {
+        layer.use_text("Morning (4am - 11am): No readings", 12.0, Mm(20.0), Mm(y), &font);
+        y -= 8.0;
+    }
+
+    // Daytime stats
+    if let Some(Some(daytime)) = period_stats.get("daytime") {
+        layer.use_text("Daytime (11am - 5pm):", 12.0, Mm(20.0), Mm(y), &font_bold);
+        y -= 6.0;
+        layer.use_text(
+            format!(
+                "  BP: {}/{} mmHg  |  Pulse: {} bpm  |  {} readings",
+                daytime.systolic, daytime.diastolic, daytime.pulse, daytime.count
+            ),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 8.0;
+    } else {
+        layer.use_text("Daytime (11am - 5pm): No readings", 12.0, Mm(20.0), Mm(y), &font);
+        y -= 8.0;
+    }
+
+    // Evening stats
+    if let Some(Some(evening)) = period_stats.get("evening") {
+        layer.use_text("Evening (5pm - 4am):", 12.0, Mm(20.0), Mm(y), &font_bold);
+        y -= 6.0;
+        layer.use_text(
+            format!(
+                "  BP: {}/{} mmHg  |  Pulse: {} bpm  |  {} readings",
+                evening.systolic, evening.diastolic, evening.pulse, evening.count
+            ),
+            11.0,
+            Mm(20.0),
+            Mm(y),
+            &font,
+        );
+        y -= 15.0;
+    } else {
+        layer.use_text("Evening (5pm - 4am): No readings", 12.0, Mm(20.0), Mm(y), &font);
+        y -= 15.0;
+    }
+
+    // Recent Readings
     layer.use_text("Recent Readings (Last 25)", 16.0, Mm(20.0), Mm(y), &font_bold);
     y -= 10.0;
     layer.use_text("Date & Time", 10.0, Mm(20.0), Mm(y), &font_bold);
@@ -255,7 +495,7 @@ pub async fn export_to_pdf_android(app: tauri::AppHandle, state: State<'_, AppSt
     ))
     .map_err(|e| format!("Failed to save PDF: {}", e))?;
     Ok(format!(
-        "✓ Exported PDF with {} readings\n\nFile saved: {}\n\nFull path:\n{}",
+        "✓ Exported PDF with {} readings and time-of-day analysis\n\nFile saved: {}\n\nFull path:\n{}",
         readings.len(),
         file_name,
         file_path.display()

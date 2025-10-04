@@ -1003,6 +1003,53 @@ async function exportToPDF() {
         // Check if running on Android using user agent
         const isAndroid = /Android/i.test(navigator.userAgent);
 
+        // Get all readings and calculate stats to pass to backend
+        const allReadings = await invoke('get_all_readings');
+        const dateRange = parseInt(document.getElementById('date-range-filter').value);
+
+        // Filter readings by current date range selection
+        let readings = allReadings;
+        if (dateRange !== 'all') {
+            const cutoffDate = new Date();
+            cutoffDate.setDate(cutoffDate.getDate() - dateRange);
+            readings = allReadings.filter(r => new Date(r.timestamp) >= cutoffDate);
+        }
+
+        // Calculate time period stats
+        const timePeriods = {
+            morning: { systolic: [], diastolic: [], pulse: [] },
+            daytime: { systolic: [], diastolic: [], pulse: [] },
+            evening: { systolic: [], diastolic: [], pulse: [] }
+        };
+
+        readings.forEach(reading => {
+            const date = new Date(reading.timestamp);
+            const hour = date.getHours();
+            const period = getTimePeriod(hour);
+
+            timePeriods[period].systolic.push(reading.systolic);
+            timePeriods[period].diastolic.push(reading.diastolic);
+            timePeriods[period].pulse.push(reading.pulse);
+        });
+
+        // Calculate averages for each period
+        const periodStats = {};
+        ['morning', 'daytime', 'evening'].forEach(period => {
+            const data = timePeriods[period];
+            const count = data.systolic.length;
+
+            if (count > 0) {
+                periodStats[period] = {
+                    systolic: Math.round(data.systolic.reduce((sum, val) => sum + val, 0) / count),
+                    diastolic: Math.round(data.diastolic.reduce((sum, val) => sum + val, 0) / count),
+                    pulse: Math.round(data.pulse.reduce((sum, val) => sum + val, 0) / count),
+                    count: count
+                };
+            } else {
+                periodStats[period] = null;
+            }
+        });
+
         // Android saves directly to Downloads with auto-generated filename
         if (isAndroid) {
             // Generate a default filename
@@ -1024,7 +1071,10 @@ async function exportToPDF() {
             // Ensure .pdf extension
             const finalName = fileName.trim().endsWith('.pdf') ? fileName.trim() : fileName.trim() + '.pdf';
 
-            const result = await invoke('export_to_pdf_android', { fileName: finalName });
+            const result = await invoke('export_to_pdf_android', {
+                fileName: finalName,
+                periodStats: periodStats
+            });
             alert(result);
             return;
         }
@@ -1045,8 +1095,11 @@ async function exportToPDF() {
             return; // User cancelled
         }
 
-        // Call Rust command to export
-        const result = await invoke('export_to_pdf', { filePath });
+        // Call Rust command to export with period stats
+        const result = await invoke('export_to_pdf', {
+            filePath: filePath,
+            periodStats: periodStats
+        });
         alert(result);
     } catch (error) {
         console.error('Error exporting to PDF:', error);
