@@ -1,5 +1,13 @@
 const { invoke } = window.__TAURI__.core;
 
+// Helper to check if Tauri is ready
+async function ensureTauriReady() {
+    if (!window.__TAURI__) {
+        throw new Error('Tauri is not available. Please make sure the app is running properly.');
+    }
+    return true;
+}
+
 // State
 let currentReadingId = null;
 let readingToDelete = null;
@@ -213,9 +221,14 @@ async function saveReading(event) {
     const timestamp = new Date(document.getElementById('timestamp').value).toISOString();
     const note = document.getElementById('note').value.trim() || null;
 
+    console.log('Attempting to save reading:', { systolic, diastolic, pulse, timestamp, note });
+
     try {
+        await ensureTauriReady();
+
         if (currentReadingId) {
             // Update existing reading
+            console.log('Updating reading:', currentReadingId);
             await invoke('update_reading', {
                 id: currentReadingId,
                 systolic,
@@ -226,6 +239,7 @@ async function saveReading(event) {
             });
         } else {
             // Add new reading
+            console.log('Adding new reading');
             await invoke('add_reading', {
                 systolic,
                 diastolic,
@@ -235,10 +249,15 @@ async function saveReading(event) {
             });
         }
 
+        console.log('Reading saved successfully');
         showReadingsView();
     } catch (error) {
         console.error('Error saving reading:', error);
-        alert('Failed to save reading: ' + error);
+        console.error('Error details:', JSON.stringify(error));
+        const errorMsg = error.toString().includes('not found')
+            ? 'Unable to save reading. The app may still be initializing. Please try again in a moment.'
+            : `Failed to save reading: ${error}`;
+        alert(errorMsg);
     }
 }
 

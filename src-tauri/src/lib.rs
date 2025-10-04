@@ -1,9 +1,9 @@
 use chrono::{DateTime, Utc};
-use directories::ProjectDirs;
 use rusqlite::{Connection, Result as SqlResult, params};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
+use tauri::Manager;
 
 // Data Models
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,19 +31,19 @@ pub struct AppState {
     pub db: Mutex<Connection>,
 }
 
-fn get_db_path() -> PathBuf {
-    if let Some(proj_dirs) = ProjectDirs::from("", "", "BloodPressureTracker") {
-        let data_dir = proj_dirs.data_dir();
-        std::fs::create_dir_all(data_dir).unwrap();
-        data_dir.join("bp_tracker.db")
-    } else {
-        // Fallback to current directory if platform directories aren't available
-        PathBuf::from("bp_tracker.db")
-    }
+fn get_db_path(app: &tauri::AppHandle) -> PathBuf {
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .expect("Failed to get app data directory");
+
+    std::fs::create_dir_all(&app_data_dir).expect("Failed to create app data directory");
+    app_data_dir.join("bp_tracker.db")
 }
 
-fn init_database() -> SqlResult<Connection> {
-    let db_path = get_db_path();
+fn init_database(app: &tauri::AppHandle) -> SqlResult<Connection> {
+    let db_path = get_db_path(app);
+    eprintln!("Database path: {:?}", db_path);
     let conn = Connection::open(db_path)?;
 
     conn.execute(
@@ -243,12 +243,7 @@ fn get_config(state: tauri::State<AppState>) -> Result<Option<UserConfig>, Strin
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let conn = init_database().expect("Failed to initialize database");
-
     tauri::Builder::default()
-        .manage(AppState {
-            db: Mutex::new(conn),
-        })
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
             add_reading,
@@ -259,6 +254,13 @@ pub fn run() {
             save_config,
             get_config,
         ])
+        .setup(|app| {
+            let conn = init_database(&app.handle()).expect("Failed to initialize database");
+            app.manage(AppState {
+                db: Mutex::new(conn),
+            });
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

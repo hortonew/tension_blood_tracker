@@ -8,7 +8,7 @@ dev:
 
 # Run Tauri Android development
 android:
-    cargo tauri android dev
+    ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=1 cargo tauri android dev
 
 # Clean existing android structure in case names or package changed
 android-clean:
