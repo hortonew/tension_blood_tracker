@@ -13,6 +13,8 @@ let currentReadingId = null;
 let readingToDelete = null;
 let bpChart = null;
 let pulseChart = null;
+let currentPage = 1;
+let itemsPerPage = 15;
 
 // DOM Elements
 let readingsView;
@@ -57,51 +59,51 @@ function getBloodPressureStatus(systolic, diastolic) {
     }
 }
 
-function createReadingCard(reading) {
-    const status = getBloodPressureStatus(reading.systolic, reading.diastolic);
+function createCompactTable(readings) {
+    const table = document.createElement('div');
+    table.className = 'compact-readings-table';
 
-    const card = document.createElement('div');
-    card.className = 'reading-card';
-    card.innerHTML = `
-    <div class="reading-header">
-      <div class="reading-timestamp">${formatDateTime(reading.timestamp)}</div>
-      <div class="reading-actions">
-        <button class="secondary edit-btn" data-id="${reading.id}">Edit</button>
-        <button class="danger delete-btn" data-id="${reading.id}">Delete</button>
-      </div>
-    </div>
-    
-    <div class="reading-values">
-      <div class="reading-value">
-        <div class="reading-value-label">Systolic</div>
-        <div class="reading-value-number ${status}">
-          ${reading.systolic}<span class="reading-value-unit">mmHg</span>
+    let tableHTML = `
+        <div class="compact-table-header">
+            <div class="compact-col-date">Date & Time</div>
+            <div class="compact-col-bp">Blood Pressure (Sys/Dia)</div>
+            <div class="compact-col-pulse">Heart Rate (bpm)</div>
+            <div class="compact-col-actions">Actions</div>
         </div>
-      </div>
-      
-      <div class="reading-value">
-        <div class="reading-value-label">Diastolic</div>
-        <div class="reading-value-number ${status}">
-          ${reading.diastolic}<span class="reading-value-unit">mmHg</span>
-        </div>
-      </div>
-      
-      <div class="reading-value">
-        <div class="reading-value-label">Pulse</div>
-        <div class="reading-value-number">
-          ${reading.pulse}<span class="reading-value-unit">bpm</span>
-        </div>
-      </div>
-    </div>
-    
-    ${reading.note ? `<div class="reading-note">${reading.note}</div>` : ''}
-  `;
+    `;
+
+    readings.forEach(reading => {
+        const status = getBloodPressureStatus(reading.systolic, reading.diastolic);
+        const statusClass = `compact-status ${status}`;
+
+        tableHTML += `
+            <div class="compact-table-row">
+                <div class="compact-col-date">${formatDateTime(reading.timestamp)}</div>
+                <div class="compact-col-bp">
+                    <span class="${statusClass}">${reading.systolic}/${reading.diastolic}</span>
+                    ${reading.note ? '<span class="has-note" title="Has note">📝</span>' : ''}
+                </div>
+                <div class="compact-col-pulse">${reading.pulse} bpm</div>
+                <div class="compact-col-actions">
+                    <button class="compact-btn edit-btn" data-id="${reading.id}" title="Edit">✏️</button>
+                    <button class="compact-btn delete-btn" data-id="${reading.id}" title="Delete">🗑️</button>
+                </div>
+            </div>
+        `;
+    });
+
+    table.innerHTML = tableHTML;
 
     // Add event listeners
-    card.querySelector('.edit-btn').addEventListener('click', () => editReading(reading.id));
-    card.querySelector('.delete-btn').addEventListener('click', () => showDeleteModal(reading.id));
+    table.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', () => editReading(btn.dataset.id));
+    });
 
-    return card;
+    table.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => showDeleteModal(btn.dataset.id));
+    });
+
+    return table;
 }
 
 function createEmptyState() {
@@ -213,14 +215,42 @@ async function loadReadings() {
 
         if (readings.length === 0) {
             readingsContainer.appendChild(createEmptyState());
+            document.getElementById('pagination-controls').classList.add('hidden');
         } else {
-            readings.forEach(reading => {
-                readingsContainer.appendChild(createReadingCard(reading));
-            });
+            // Compact table view with pagination
+            const totalPages = Math.ceil(readings.length / itemsPerPage);
+            const startIdx = (currentPage - 1) * itemsPerPage;
+            const endIdx = startIdx + itemsPerPage;
+            const paginatedReadings = readings.slice(startIdx, endIdx);
+
+            readingsContainer.appendChild(createCompactTable(paginatedReadings));
+
+            // Update pagination controls
+            updatePaginationControls(currentPage, totalPages);
+            document.getElementById('pagination-controls').classList.remove('hidden');
         }
     } catch (error) {
         console.error('Error loading readings:', error);
         readingsContainer.innerHTML = `<div class="empty-state"><p>Error loading readings: ${error}</p></div>`;
+        document.getElementById('pagination-controls').classList.add('hidden');
+    }
+}
+
+function updatePaginationControls(page, totalPages) {
+    document.getElementById('page-info').textContent = `Page ${page} of ${totalPages}`;
+    document.getElementById('prev-page-btn').disabled = page <= 1;
+    document.getElementById('next-page-btn').disabled = page >= totalPages;
+}
+
+function nextPage() {
+    currentPage++;
+    loadReadings();
+}
+
+function prevPage() {
+    if (currentPage > 1) {
+        currentPage--;
+        loadReadings();
     }
 }
 
@@ -853,6 +883,10 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById('view-stats-btn').addEventListener('click', showStatsView);
     document.getElementById('view-config-btn').addEventListener('click', showConfigView);
     document.getElementById('add-reading-btn').addEventListener('click', showAddForm);
+
+    // Event listeners - Pagination
+    document.getElementById('prev-page-btn').addEventListener('click', prevPage);
+    document.getElementById('next-page-btn').addEventListener('click', nextPage);
 
     // Event listeners - Reading Form
     readingForm.addEventListener('submit', saveReading);
