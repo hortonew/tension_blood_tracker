@@ -590,7 +590,7 @@ label {
     .form-row {
         grid-template-columns: 1fr;
     }
-    
+
     .form-section {
         max-width: 100%;
         padding: 1.5rem;

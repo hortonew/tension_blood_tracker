@@ -216,24 +216,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "blood_pressure_tracker"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "csv",
- "log",
- "printpdf",
- "rusqlite",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-shell",
- "uuid",
-]
-
-[[package]]
 name = "brotli"
 version = "8.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4078,6 +4060,24 @@ dependencies = [
  "futf",
  "mac",
  "utf-8",
+]
+
+[[package]]
+name = "tension"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "csv",
+ "log",
+ "printpdf",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-shell",
+ "uuid",
 ]
 
 [[package]]

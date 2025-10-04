@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    blood_pressure_tracker_lib::run()
+    tension_lib::run()
 }

@@ -1,8 +1,8 @@
 {
     "$schema": "https://schema.tauri.app/config/2.0.0",
-    "productName": "blood_pressure_tracker",
+    "productName": "tension",
     "version": "0.1.0",
-    "identifier": "com.blood_pressure_tracker.app",
+    "identifier": "com.tension.app",
     "build": {
         "frontendDist": "../src"
     },
@@ -10,7 +10,7 @@
         "withGlobalTauri": true,
         "windows": [
             {
-                "title": "blood_pressure_tracker",
+                "title": "tension",
                 "width": 1000,
                 "height": 900,
                 "minWidth": 400,
