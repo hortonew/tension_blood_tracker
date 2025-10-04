@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use rusqlite::{params};
+use rusqlite::params;
 use tauri::State;
 
 use crate::db::AppState;
@@ -22,35 +22,61 @@ pub fn add_reading(
         params![&id, systolic, diastolic, pulse, timestamp_dt.to_rfc3339(), note],
     )
     .map_err(|e| e.to_string())?;
-    Ok(Reading { id, systolic, diastolic, pulse, timestamp: timestamp_dt, note })
+    Ok(Reading {
+        id,
+        systolic,
+        diastolic,
+        pulse,
+        timestamp: timestamp_dt,
+        note,
+    })
 }
 
 #[tauri::command]
 pub fn get_all_readings(state: State<AppState>) -> Result<Vec<Reading>, String> {
     let db = state.db.lock().unwrap();
-    let mut stmt = db.prepare("SELECT id, systolic, diastolic, pulse, timestamp, note FROM readings ORDER BY timestamp DESC")
+    let mut stmt = db
+        .prepare("SELECT id, systolic, diastolic, pulse, timestamp, note FROM readings ORDER BY timestamp DESC")
         .map_err(|e| e.to_string())?;
-    let readings = stmt.query_map([], |row| {
-        let ts: String = row.get(4)?;
-        let timestamp: DateTime<Utc> = ts.parse().unwrap();
-        Ok(Reading { id: row.get(0)?, systolic: row.get(1)?, diastolic: row.get(2)?, pulse: row.get(3)?, timestamp, note: row.get(5)? })
-    })
-    .map_err(|e| e.to_string())?
-    .collect::<Result<Vec<_>, _>>()
-    .map_err(|e| e.to_string())?;
+    let readings = stmt
+        .query_map([], |row| {
+            let ts: String = row.get(4)?;
+            let timestamp: DateTime<Utc> = ts.parse().unwrap();
+            Ok(Reading {
+                id: row.get(0)?,
+                systolic: row.get(1)?,
+                diastolic: row.get(2)?,
+                pulse: row.get(3)?,
+                timestamp,
+                note: row.get(5)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
     Ok(readings)
 }
 
 #[tauri::command]
 pub fn get_reading(state: State<AppState>, id: String) -> Result<Reading, String> {
     let db = state.db.lock().unwrap();
-    let mut stmt = db.prepare("SELECT id, systolic, diastolic, pulse, timestamp, note FROM readings WHERE id = ?1")
+    let mut stmt = db
+        .prepare("SELECT id, systolic, diastolic, pulse, timestamp, note FROM readings WHERE id = ?1")
         .map_err(|e| e.to_string())?;
-    let reading = stmt.query_row([&id], |row| {
-        let ts: String = row.get(4)?;
-        let timestamp: DateTime<Utc> = ts.parse().unwrap();
-        Ok(Reading { id: row.get(0)?, systolic: row.get(1)?, diastolic: row.get(2)?, pulse: row.get(3)?, timestamp, note: row.get(5)? })
-    }).map_err(|e| e.to_string())?;
+    let reading = stmt
+        .query_row([&id], |row| {
+            let ts: String = row.get(4)?;
+            let timestamp: DateTime<Utc> = ts.parse().unwrap();
+            Ok(Reading {
+                id: row.get(0)?,
+                systolic: row.get(1)?,
+                diastolic: row.get(2)?,
+                pulse: row.get(3)?,
+                timestamp,
+                note: row.get(5)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
     Ok(reading)
 }
 
@@ -69,7 +95,8 @@ pub fn update_reading(
     db.execute(
         "UPDATE readings SET systolic = ?1, diastolic = ?2, pulse = ?3, timestamp = ?4, note = ?5 WHERE id = ?6",
         params![systolic, diastolic, pulse, timestamp_dt.to_rfc3339(), note, &id],
-    ).map_err(|e| e.to_string())?;
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 

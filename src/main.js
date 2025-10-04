@@ -378,13 +378,15 @@ async function saveConfig(event) {
 
     try {
         await invoke('save_config', {
-            height,
-            heightUnit,
-            weight,
-            weightUnit,
-            age,
-            gender,
-            showIdealRanges
+            config: {
+                height,
+                height_unit: heightUnit,
+                weight,
+                weight_unit: weightUnit,
+                age,
+                gender,
+                show_ideal_ranges: showIdealRanges
+            }
         });
 
         alert('Settings saved successfully!');
@@ -1203,13 +1205,15 @@ window.addEventListener("DOMContentLoaded", () => {
             const config = await invoke('get_config');
             if (config) {
                 await invoke('save_config', {
-                    height: config.height,
-                    heightUnit: config.height_unit,
-                    weight: config.weight,
-                    weightUnit: config.weight_unit,
-                    age: config.age,
-                    gender: config.gender,
-                    showIdealRanges
+                    config: {
+                        height: config.height,
+                        height_unit: config.height_unit,
+                        weight: config.weight,
+                        weight_unit: config.weight_unit,
+                        age: config.age,
+                        gender: config.gender,
+                        show_ideal_ranges: showIdealRanges
+                    }
                 });
             }
         } catch (error) {

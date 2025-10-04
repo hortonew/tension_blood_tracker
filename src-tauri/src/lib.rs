@@ -36,7 +36,7 @@ pub fn run() {
             import_data_android,
         ])
         .setup(|app| {
-            let conn = init_database(&app.handle()).expect("Failed to initialize database");
+            let conn = init_database(app.handle()).expect("Failed to initialize database");
             app.manage(AppState {
                 db: std::sync::Mutex::new(conn),
             });
