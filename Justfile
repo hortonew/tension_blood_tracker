@@ -14,6 +14,11 @@ android:
 android-clean:
 	rm -rf src-tauri/gen/android
 
+android-rebuild:
+    rm -rf src-tauri/gen/android
+    cargo tauri android init
+    @just icon
+
 # Build and run Tauri in release mode (desktop)
 run:
     cargo tauri build --no-bundle && ./src-tauri/target/release/app
