@@ -542,6 +542,86 @@ label {
     color: var(--accent);
 }
 
+/* Time Period Stats */
+.time-period-stats {
+    margin-top: 2rem;
+}
+
+.time-period-stats h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--text);
+}
+
+.time-period-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+
+.time-period-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+}
+
+.time-period-card h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--accent);
+    text-align: center;
+}
+
+.time-period-values {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.time-period-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.time-period-item:last-of-type {
+    border-bottom: none;
+}
+
+.time-period-label {
+    font-size: 0.875rem;
+    color: var(--muted);
+    flex-shrink: 0;
+}
+
+.time-period-number {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0 0.5rem;
+}
+
+.time-period-unit {
+    font-size: 0.875rem;
+    color: var(--muted);
+    flex-shrink: 0;
+}
+
+.time-period-count {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-style: italic;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
     .container {

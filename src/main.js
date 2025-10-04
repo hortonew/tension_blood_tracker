@@ -435,6 +435,9 @@ function updateStatsUI(readings, totalCount) {
         document.getElementById('max-diastolic').textContent = '--';
         document.getElementById('min-pulse').textContent = '--';
         document.getElementById('max-pulse').textContent = '--';
+
+        // Reset time period stats
+        updateTimePeriodStats(readings);
         return;
     }
 
@@ -467,6 +470,67 @@ function updateStatsUI(readings, totalCount) {
     document.getElementById('max-diastolic').textContent = maxDiastolic;
     document.getElementById('min-pulse').textContent = minPulse;
     document.getElementById('max-pulse').textContent = maxPulse;
+
+    // Update time period stats
+    updateTimePeriodStats(readings);
+}
+
+// Helper function to determine time period based on hour
+function getTimePeriod(hour) {
+    // Morning: 4am-11am (4-10 inclusive)
+    if (hour >= 4 && hour < 11) {
+        return 'morning';
+    }
+    // Daytime: 11am-5pm (11-16 inclusive)
+    else if (hour >= 11 && hour < 17) {
+        return 'daytime';
+    }
+    // Evening: 5pm-4am (17-23 and 0-3)
+    else {
+        return 'evening';
+    }
+}
+
+// Calculate and update time period statistics
+function updateTimePeriodStats(readings) {
+    const timePeriods = {
+        morning: { systolic: [], diastolic: [], pulse: [] },
+        daytime: { systolic: [], diastolic: [], pulse: [] },
+        evening: { systolic: [], diastolic: [], pulse: [] }
+    };
+
+    // Group readings by time period
+    readings.forEach(reading => {
+        const date = new Date(reading.timestamp);
+        const hour = date.getHours();
+        const period = getTimePeriod(hour);
+
+        timePeriods[period].systolic.push(reading.systolic);
+        timePeriods[period].diastolic.push(reading.diastolic);
+        timePeriods[period].pulse.push(reading.pulse);
+    });
+
+    // Calculate and display averages for each period
+    ['morning', 'daytime', 'evening'].forEach(period => {
+        const data = timePeriods[period];
+        const count = data.systolic.length;
+
+        if (count === 0) {
+            document.getElementById(`${period}-systolic`).textContent = '--';
+            document.getElementById(`${period}-diastolic`).textContent = '--';
+            document.getElementById(`${period}-pulse`).textContent = '--';
+            document.getElementById(`${period}-count`).textContent = '0 readings';
+        } else {
+            const avgSystolic = Math.round(data.systolic.reduce((sum, val) => sum + val, 0) / count);
+            const avgDiastolic = Math.round(data.diastolic.reduce((sum, val) => sum + val, 0) / count);
+            const avgPulse = Math.round(data.pulse.reduce((sum, val) => sum + val, 0) / count);
+
+            document.getElementById(`${period}-systolic`).textContent = avgSystolic;
+            document.getElementById(`${period}-diastolic`).textContent = avgDiastolic;
+            document.getElementById(`${period}-pulse`).textContent = avgPulse;
+            document.getElementById(`${period}-count`).textContent = `${count} reading${count !== 1 ? 's' : ''}`;
+        }
+    });
 }
 
 // Get ideal ranges from Rust backend (based on user's age and gender from config)
