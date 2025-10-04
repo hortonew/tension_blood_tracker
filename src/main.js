@@ -135,11 +135,23 @@ function showConfigView() {
     loadConfig();
 }
 
-function showStatsView() {
+async function showStatsView() {
     readingsView.classList.add('hidden');
     readingFormView.classList.add('hidden');
     configView.classList.add('hidden');
     statsView.classList.remove('hidden');
+
+    // Load config to set the checkbox state
+    try {
+        const config = await invoke('get_config');
+        if (config) {
+            document.getElementById('show-ideal-ranges').checked = config.show_ideal_ranges || false;
+        }
+    } catch (error) {
+        console.log('No config found, defaulting to unchecked');
+        document.getElementById('show-ideal-ranges').checked = false;
+    }
+
     loadStats();
 }
 
@@ -286,6 +298,10 @@ async function loadConfig() {
             document.getElementById('config-weight-unit').value = config.weight_unit;
             document.getElementById('config-age').value = config.age;
             document.getElementById('config-gender').value = config.gender;
+
+            // Set the ideal ranges toggle (defaults to false)
+            const showIdealRanges = config.show_ideal_ranges || false;
+            document.getElementById('show-ideal-ranges').checked = showIdealRanges;
         }
     } catch (error) {
         console.error('Error loading config:', error);
@@ -302,6 +318,7 @@ async function saveConfig(event) {
     const weightUnit = document.getElementById('config-weight-unit').value;
     const age = parseInt(document.getElementById('config-age').value);
     const gender = document.getElementById('config-gender').value;
+    const showIdealRanges = document.getElementById('show-ideal-ranges').checked;
 
     try {
         await invoke('save_config', {
@@ -310,7 +327,8 @@ async function saveConfig(event) {
             weight,
             weightUnit,
             age,
-            gender
+            gender,
+            showIdealRanges
         });
 
         alert('Settings saved successfully!');
@@ -393,7 +411,65 @@ function updateStatsUI(readings, totalCount) {
     document.getElementById('max-pulse').textContent = maxPulse;
 }
 
-function updateCharts(readings) {
+// Get ideal ranges based on age and gender
+function getIdealRanges(age, gender) {
+    // Default healthy ranges (general adult)
+    let systolicRange = { min: 90, max: 120 };
+    let diastolicRange = { min: 60, max: 80 };
+    let pulseRange = { min: 60, max: 100 };
+
+    // Adjust based on age
+    if (age >= 65) {
+        // Older adults can have slightly higher ranges
+        systolicRange = { min: 90, max: 130 };
+        diastolicRange = { min: 60, max: 80 };
+        pulseRange = { min: 60, max: 100 };
+    } else if (age >= 40) {
+        // Middle-aged adults
+        systolicRange = { min: 90, max: 120 };
+        diastolicRange = { min: 60, max: 80 };
+        pulseRange = { min: 60, max: 100 };
+    } else if (age >= 18) {
+        // Younger adults
+        systolicRange = { min: 90, max: 120 };
+        diastolicRange = { min: 60, max: 80 };
+        pulseRange = { min: 60, max: 100 };
+    }
+
+    // Gender can affect resting heart rate slightly
+    if (gender === 'female') {
+        // Women tend to have slightly higher resting heart rates
+        pulseRange = { min: 60, max: 100 };
+    } else if (gender === 'male') {
+        pulseRange = { min: 60, max: 100 };
+    }
+
+    return { systolicRange, diastolicRange, pulseRange };
+}
+
+async function updateCharts(readings) {
+    // Get user config for ideal ranges
+    let userConfig = null;
+    try {
+        userConfig = await invoke('get_config');
+    } catch (error) {
+        console.log('No user config found, using default ranges');
+    }
+
+    // Check if ideal ranges should be shown
+    // Read directly from checkbox state if on stats view, otherwise from config
+    const checkbox = document.getElementById('show-ideal-ranges');
+    const showIdealRanges = checkbox ? checkbox.checked : (userConfig?.show_ideal_ranges || false);
+
+    console.log('Show ideal ranges:', showIdealRanges);
+    console.log('Checkbox checked:', checkbox?.checked);
+    console.log('Config show_ideal_ranges:', userConfig?.show_ideal_ranges);
+
+    // Get ideal ranges based on user's age and gender
+    const idealRanges = userConfig
+        ? getIdealRanges(userConfig.age, userConfig.gender)
+        : getIdealRanges(30, 'male'); // Default values if no config
+
     // Sort by timestamp ascending for charts
     const sortedReadings = [...readings].sort((a, b) =>
         new Date(a.timestamp) - new Date(b.timestamp)
@@ -408,14 +484,172 @@ function updateCharts(readings) {
     const diastolicData = sortedReadings.map(r => r.diastolic);
     const pulseData = sortedReadings.map(r => r.pulse);
 
+    // Shared hover index for synchronized highlighting
+    let sharedHoverIndex = null;
+
+    // Plugin to draw labels on reference lines
+    const referenceLabelPlugin = {
+        id: 'referenceLabels',
+        afterDatasetsDraw(chart) {
+            const ctx = chart.ctx;
+            const yScale = chart.scales.y;
+            const xScale = chart.scales.x;
+
+            ctx.save();
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+
+            // Draw labels for each reference line dataset (skip actual data datasets)
+            chart.data.datasets.forEach((dataset, index) => {
+                // Skip datasets that don't have a label starting with specific keywords
+                // This works for both BP chart (2 data lines) and Pulse chart (1 data line)
+                const isReferenceLine = dataset.label &&
+                    (dataset.label.startsWith('Sys ') ||
+                        dataset.label.startsWith('Dia ') ||
+                        dataset.label.startsWith('Pulse M'));
+
+                if (!isReferenceLine) return;
+
+                const meta = chart.getDatasetMeta(index);
+                if (!meta.hidden && dataset.data.length > 0) {
+                    const value = dataset.data[0];
+                    const y = yScale.getPixelForValue(value);
+                    const x = xScale.left + 5; // 5px padding from left edge
+
+                    // Set color to match the line
+                    ctx.fillStyle = dataset.borderColor;
+
+                    // Draw label text
+                    if (dataset.label) {
+                        ctx.fillText(dataset.label, x, y - 8);
+                    }
+                }
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // Crosshair plugin for synchronized vertical line
+    const crosshairPlugin = {
+        id: 'crosshair',
+        afterDatasetsDraw(chart) {
+            if (sharedHoverIndex !== null) {
+                const ctx = chart.ctx;
+                const meta = chart.getDatasetMeta(0);
+
+                if (meta.data[sharedHoverIndex]) {
+                    const x = meta.data[sharedHoverIndex].x;
+                    const topY = chart.scales.y.top;
+                    const bottomY = chart.scales.y.bottom;
+
+                    // Draw vertical line
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(x, topY);
+                    ctx.lineTo(x, bottomY);
+                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = '#14b8a6';
+                    ctx.setLineDash([5, 5]);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+        },
+        afterEvent(chart, args) {
+            const event = args.event;
+
+            if (event.type === 'mousemove') {
+                const points = chart.getElementsAtEventForMode(
+                    event,
+                    'index',
+                    { intersect: false },
+                    false
+                );
+
+                if (points.length > 0) {
+                    const newIndex = points[0].index;
+                    if (sharedHoverIndex !== newIndex) {
+                        sharedHoverIndex = newIndex;
+
+                        // Update both charts to show tooltips and crosshair
+                        if (bpChart) {
+                            bpChart.tooltip.setActiveElements(
+                                bpChart.data.datasets.map((dataset, datasetIndex) => ({
+                                    datasetIndex,
+                                    index: sharedHoverIndex
+                                })),
+                                { x: 0, y: 0 }
+                            );
+                            bpChart.update('none');
+                        }
+
+                        if (pulseChart) {
+                            pulseChart.tooltip.setActiveElements(
+                                [{
+                                    datasetIndex: 0,
+                                    index: sharedHoverIndex
+                                }],
+                                { x: 0, y: 0 }
+                            );
+                            pulseChart.update('none');
+                        }
+                    }
+                } else {
+                    if (sharedHoverIndex !== null) {
+                        sharedHoverIndex = null;
+                        if (bpChart) {
+                            bpChart.tooltip.setActiveElements([], { x: 0, y: 0 });
+                            bpChart.update('none');
+                        }
+                        if (pulseChart) {
+                            pulseChart.tooltip.setActiveElements([], { x: 0, y: 0 });
+                            pulseChart.update('none');
+                        }
+                    }
+                }
+            } else if (event.type === 'mouseout') {
+                if (sharedHoverIndex !== null) {
+                    sharedHoverIndex = null;
+                    if (bpChart) {
+                        bpChart.tooltip.setActiveElements([], { x: 0, y: 0 });
+                        bpChart.update('none');
+                    }
+                    if (pulseChart) {
+                        pulseChart.tooltip.setActiveElements([], { x: 0, y: 0 });
+                        pulseChart.update('none');
+                    }
+                }
+            }
+        }
+    };
+
     // Chart configuration
     const chartOptions = {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: {
+            mode: 'index',
+            intersect: false,
+        },
         plugins: {
             legend: {
                 labels: {
-                    color: '#e6f1ef'
+                    color: '#e6f1ef',
+                    filter: function (item, chart) {
+                        // Only show actual data lines (first 2 datasets), hide all reference lines
+                        return item.datasetIndex < 2;
+                    }
+                }
+            },
+            tooltip: {
+                enabled: true,
+                mode: 'index',
+                intersect: false,
+                filter: function (tooltipItem) {
+                    // Only show actual data (datasets 0 and 1), not reference lines
+                    return tooltipItem.datasetIndex < 2;
                 }
             }
         },
@@ -426,7 +660,9 @@ function updateCharts(readings) {
             },
             y: {
                 ticks: { color: '#9fb0b8' },
-                grid: { color: '#1f2d36' }
+                grid: { color: '#1f2d36' },
+                suggestedMin: Math.min(idealRanges.diastolicRange.min - 10, ...systolicData, ...diastolicData) - 5,
+                suggestedMax: Math.max(idealRanges.systolicRange.max + 10, ...systolicData, ...diastolicData) + 5
             }
         }
     };
@@ -444,21 +680,109 @@ function updateCharts(readings) {
                 {
                     label: 'Systolic',
                     data: systolicData,
-                    borderColor: '#14b8a6',
-                    backgroundColor: 'rgba(20, 184, 166, 0.1)',
-                    tension: 0.3
+                    borderColor: '#ef4444',      // Red for systolic (higher pressure)
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    tension: 0.3,
+                    order: 1
                 },
                 {
                     label: 'Diastolic',
                     data: diastolicData,
-                    borderColor: '#0d9488',
-                    backgroundColor: 'rgba(13, 148, 136, 0.1)',
-                    tension: 0.3
-                }
+                    borderColor: '#3b82f6',      // Blue for diastolic (lower pressure)
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    tension: 0.3,
+                    order: 1
+                },
+                // Conditionally add reference lines based on showIdealRanges
+                ...(showIdealRanges ? [
+                    // Systolic reference lines (red tones with long dashes)
+                    {
+                        label: 'Sys Max: ' + idealRanges.systolicRange.max,
+                        data: Array(labels.length).fill(idealRanges.systolicRange.max),
+                        borderColor: 'rgba(248, 113, 113, 0.7)',  // Light red for systolic upper
+                        borderWidth: 2,
+                        borderDash: [15, 3],  // Long dashes for systolic
+                        pointRadius: 0,
+                        fill: false,
+                        order: 2
+                    },
+                    {
+                        label: 'Sys Min: ' + idealRanges.systolicRange.min,
+                        data: Array(labels.length).fill(idealRanges.systolicRange.min),
+                        borderColor: 'rgba(252, 165, 165, 0.7)',  // Lighter red for systolic lower
+                        borderWidth: 2,
+                        borderDash: [15, 3],  // Long dashes for systolic
+                        pointRadius: 0,
+                        fill: false,
+                        order: 2
+                    },
+                    // Diastolic reference lines (blue tones with short dashes)
+                    {
+                        label: 'Dia Max: ' + idealRanges.diastolicRange.max,
+                        data: Array(labels.length).fill(idealRanges.diastolicRange.max),
+                        borderColor: 'rgba(96, 165, 250, 0.7)',  // Light blue for diastolic upper
+                        borderWidth: 2,
+                        borderDash: [5, 5],  // Short dashes for diastolic
+                        pointRadius: 0,
+                        fill: false,
+                        order: 2
+                    },
+                    {
+                        label: 'Dia Min: ' + idealRanges.diastolicRange.min,
+                        data: Array(labels.length).fill(idealRanges.diastolicRange.min),
+                        borderColor: 'rgba(147, 197, 253, 0.7)',  // Lighter blue for diastolic lower
+                        borderWidth: 2,
+                        borderDash: [5, 5],  // Short dashes for diastolic
+                        pointRadius: 0,
+                        fill: false,
+                        order: 2
+                    }
+                ] : [])
             ]
         },
-        options: chartOptions
+        options: chartOptions,
+        plugins: [crosshairPlugin, referenceLabelPlugin]
     });
+
+    // Pulse Chart options (only show first dataset in tooltip and legend)
+    const pulseChartOptions = {
+        ...chartOptions,
+        plugins: {
+            ...chartOptions.plugins,
+            legend: {
+                labels: {
+                    color: '#e6f1ef',
+                    filter: function (item, chart) {
+                        // Only show actual pulse data (first dataset), hide reference lines
+                        return item.datasetIndex === 0;
+                    }
+                }
+            },
+            tooltip: {
+                enabled: true,
+                mode: 'index',
+                intersect: false,
+                filter: function (tooltipItem) {
+                    // Only show actual pulse data (dataset 0), not reference lines
+                    return tooltipItem.datasetIndex === 0;
+                }
+            }
+        },
+        scales: {
+            ...chartOptions.scales,
+            y: {
+                ...chartOptions.scales.y,
+                suggestedMin: Math.min(idealRanges.pulseRange.min - 10, ...pulseData) - 5,
+                suggestedMax: Math.max(idealRanges.pulseRange.max + 10, ...pulseData) + 5
+            }
+        }
+    };
 
     // Pulse Chart
     const pulseCtx = document.getElementById('pulse-chart').getContext('2d');
@@ -473,13 +797,42 @@ function updateCharts(readings) {
                 {
                     label: 'Pulse (bpm)',
                     data: pulseData,
-                    borderColor: '#14b8a6',
-                    backgroundColor: 'rgba(20, 184, 166, 0.1)',
-                    tension: 0.3
-                }
+                    borderColor: '#10b981',      // Green for pulse
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    tension: 0.3,
+                    order: 1
+                },
+                // Conditionally add pulse reference lines based on showIdealRanges
+                ...(showIdealRanges ? [
+                    // Pulse reference lines (green tones with dotted pattern)
+                    {
+                        label: 'Pulse Max: ' + idealRanges.pulseRange.max,
+                        data: Array(labels.length).fill(idealRanges.pulseRange.max),
+                        borderColor: 'rgba(52, 211, 153, 0.7)',  // Light green for upper
+                        borderWidth: 2,
+                        borderDash: [2, 3],  // Dotted pattern for pulse
+                        pointRadius: 0,
+                        fill: false,
+                        order: 2
+                    },
+                    {
+                        label: 'Pulse Min: ' + idealRanges.pulseRange.min,
+                        data: Array(labels.length).fill(idealRanges.pulseRange.min),
+                        borderColor: 'rgba(110, 231, 183, 0.7)',  // Lighter green for lower
+                        borderWidth: 2,
+                        borderDash: [2, 3],  // Dotted pattern for pulse
+                        pointRadius: 0,
+                        fill: false,
+                        order: 2
+                    }
+                ] : [])
             ]
         },
-        options: chartOptions
+        options: pulseChartOptions,
+        plugins: [crosshairPlugin, referenceLabelPlugin]
     });
 }
 
@@ -511,6 +864,32 @@ window.addEventListener("DOMContentLoaded", () => {
 
     // Event listeners - Stats
     document.getElementById('date-range-filter').addEventListener('change', loadStats);
+
+    // Event listener for ideal ranges toggle
+    document.getElementById('show-ideal-ranges').addEventListener('change', async (event) => {
+        const showIdealRanges = event.target.checked;
+
+        // Save the preference to config
+        try {
+            const config = await invoke('get_config');
+            if (config) {
+                await invoke('save_config', {
+                    height: config.height,
+                    heightUnit: config.height_unit,
+                    weight: config.weight,
+                    weightUnit: config.weight_unit,
+                    age: config.age,
+                    gender: config.gender,
+                    showIdealRanges
+                });
+            }
+        } catch (error) {
+            console.error('Error saving ideal ranges preference:', error);
+        }
+
+        // Reload the charts to reflect the change
+        loadStats();
+    });
 
     // Event listeners - Delete Modal
     document.getElementById('cancel-delete-btn').addEventListener('click', hideDeleteModal);

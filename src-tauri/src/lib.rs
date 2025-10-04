@@ -24,6 +24,8 @@ pub struct UserConfig {
     pub weight_unit: String,
     pub age: u32,
     pub gender: String,
+    #[serde(default)]
+    pub show_ideal_ranges: bool,
 }
 
 // Database Management
@@ -66,7 +68,8 @@ fn init_database(app: &tauri::AppHandle) -> SqlResult<Connection> {
             weight REAL NOT NULL,
             weight_unit TEXT NOT NULL,
             age INTEGER NOT NULL,
-            gender TEXT NOT NULL
+            gender TEXT NOT NULL,
+            show_ideal_ranges INTEGER NOT NULL DEFAULT 0
         )",
         [],
     )?;
@@ -202,14 +205,15 @@ fn save_config(
     weight_unit: String,
     age: u32,
     gender: String,
+    show_ideal_ranges: bool,
 ) -> Result<(), String> {
     let db = state.db.lock().unwrap();
 
     // Use INSERT OR REPLACE to handle both insert and update
     db.execute(
-        "INSERT OR REPLACE INTO user_config (id, height, height_unit, weight, weight_unit, age, gender) 
-         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)",
-        params![height, &height_unit, weight, &weight_unit, age, &gender],
+        "INSERT OR REPLACE INTO user_config (id, height, height_unit, weight, weight_unit, age, gender, show_ideal_ranges) 
+         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![height, &height_unit, weight, &weight_unit, age, &gender, show_ideal_ranges as i32],
     ).map_err(|e| e.to_string())?;
 
     Ok(())
@@ -220,7 +224,7 @@ fn get_config(state: tauri::State<AppState>) -> Result<Option<UserConfig>, Strin
     let db = state.db.lock().unwrap();
 
     let result = db.query_row(
-        "SELECT height, height_unit, weight, weight_unit, age, gender FROM user_config WHERE id = 1",
+        "SELECT height, height_unit, weight, weight_unit, age, gender, show_ideal_ranges FROM user_config WHERE id = 1",
         [],
         |row| {
             Ok(UserConfig {
@@ -230,6 +234,7 @@ fn get_config(state: tauri::State<AppState>) -> Result<Option<UserConfig>, Strin
                 weight_unit: row.get(3)?,
                 age: row.get(4)?,
                 gender: row.get(5)?,
+                show_ideal_ranges: row.get::<_, i32>(6)? != 0,
             })
         },
     );
