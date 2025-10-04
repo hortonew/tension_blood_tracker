@@ -1,0 +1,354 @@
+/* Teal/Black theme */
+:root {
+    --bg: #0b1215;
+    /* near-black background */
+    --surface: #0f1a1f;
+    /* dark surface */
+    --surface-2: #122128;
+    /* slightly lighter surface */
+    --border: #1f2d36;
+    /* neutral border */
+    --muted: #9fb0b8;
+    /* secondary text */
+    --text: #e6f1ef;
+    /* primary text */
+    --accent: #14b8a6;
+    /* teal 500 */
+    --accent-600: #0d9488;
+    /* teal 600 */
+    --accent-700: #0f766e;
+    /* teal 700 */
+    --ring: rgba(20, 184, 166, 0.40);
+
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    font-weight: 400;
+
+    color: var(--text);
+    background-color: var(--bg);
+
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+/* Header */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.header h1 {
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.nav {
+    display: flex;
+    gap: 1rem;
+}
+
+/* Buttons */
+button {
+    background-color: var(--accent);
+    color: var(--bg);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+button:hover {
+    background-color: var(--accent-600);
+    transform: translateY(-1px);
+}
+
+button:active {
+    background-color: var(--accent-700);
+    transform: translateY(0);
+}
+
+button.secondary {
+    background-color: var(--surface-2);
+    color: var(--text);
+}
+
+button.secondary:hover {
+    background-color: var(--border);
+}
+
+button.danger {
+    background-color: #ef4444;
+}
+
+button.danger:hover {
+    background-color: #dc2626;
+}
+
+/* Form Elements */
+input,
+textarea {
+    background-color: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    font-family: inherit;
+    width: 100%;
+    transition: all 0.2s;
+}
+
+input:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--muted);
+}
+
+label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+    color: var(--text);
+}
+
+/* Readings List */
+.readings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.readings-header h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.readings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.reading-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    transition: all 0.2s;
+}
+
+.reading-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 4px 12px rgba(20, 184, 166, 0.1);
+}
+
+.reading-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.reading-timestamp {
+    font-size: 0.875rem;
+    color: var(--muted);
+}
+
+.reading-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.reading-actions button {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+}
+
+.reading-values {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.reading-value {
+    text-align: center;
+}
+
+.reading-value-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.25rem;
+    letter-spacing: 0.05em;
+}
+
+.reading-value-number {
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.reading-value-unit {
+    font-size: 0.875rem;
+    color: var(--muted);
+    margin-left: 0.25rem;
+}
+
+.reading-note {
+    background-color: var(--surface-2);
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    border-left: 3px solid var(--accent);
+    font-size: 0.875rem;
+    color: var(--text);
+    font-style: italic;
+}
+
+/* Add/Edit Form */
+.form-section {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 2rem;
+    max-width: 600px;
+}
+
+.form-section h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+}
+
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 2rem;
+}
+
+.form-actions button {
+    flex: 1;
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    background-color: var(--surface);
+    border: 2px dashed var(--border);
+    border-radius: 0.75rem;
+}
+
+.empty-state h3 {
+    font-size: 1.25rem;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+}
+
+.empty-state p {
+    color: var(--muted);
+    margin-bottom: 1.5rem;
+}
+
+/* Health Status Colors */
+.status-normal {
+    color: #10b981;
+}
+
+.status-elevated {
+    color: #f59e0b;
+}
+
+.status-high {
+    color: #ef4444;
+}
+
+/* Hidden Utility */
+.hidden {
+    display: none !important;
+}
+
+/* Modal */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 2rem;
+    max-width: 500px;
+    width: 90%;
+}
+
+.modal h3 {
+    font-size: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.modal-actions button {
+    flex: 1;
+}
