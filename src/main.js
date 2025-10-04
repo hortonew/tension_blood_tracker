@@ -469,40 +469,25 @@ function updateStatsUI(readings, totalCount) {
     document.getElementById('max-pulse').textContent = maxPulse;
 }
 
-// Get ideal ranges based on age and gender
-function getIdealRanges(age, gender) {
-    // Default healthy ranges (general adult)
-    let systolicRange = { min: 90, max: 120 };
-    let diastolicRange = { min: 60, max: 80 };
-    let pulseRange = { min: 60, max: 100 };
-
-    // Adjust based on age
-    if (age >= 65) {
-        // Older adults can have slightly higher ranges
-        systolicRange = { min: 90, max: 130 };
-        diastolicRange = { min: 60, max: 80 };
-        pulseRange = { min: 60, max: 100 };
-    } else if (age >= 40) {
-        // Middle-aged adults
-        systolicRange = { min: 90, max: 120 };
-        diastolicRange = { min: 60, max: 80 };
-        pulseRange = { min: 60, max: 100 };
-    } else if (age >= 18) {
-        // Younger adults
-        systolicRange = { min: 90, max: 120 };
-        diastolicRange = { min: 60, max: 80 };
-        pulseRange = { min: 60, max: 100 };
+// Get ideal ranges from Rust backend (based on user's age and gender from config)
+async function getIdealRanges() {
+    try {
+        const ranges = await invoke('get_ideal_ranges');
+        console.log('Ideal ranges from backend:', ranges);
+        return {
+            systolicRange: ranges.systolic_range,
+            diastolicRange: ranges.diastolic_range,
+            pulseRange: ranges.pulse_range
+        };
+    } catch (error) {
+        console.error('Error getting ideal ranges:', error);
+        // Fallback to default ranges if backend fails
+        return {
+            systolicRange: { min: 90, max: 120 },
+            diastolicRange: { min: 60, max: 80 },
+            pulseRange: { min: 60, max: 100 }
+        };
     }
-
-    // Gender can affect resting heart rate slightly
-    if (gender === 'female') {
-        // Women tend to have slightly higher resting heart rates
-        pulseRange = { min: 60, max: 100 };
-    } else if (gender === 'male') {
-        pulseRange = { min: 60, max: 100 };
-    }
-
-    return { systolicRange, diastolicRange, pulseRange };
 }
 
 async function updateCharts(readings) {
@@ -523,10 +508,8 @@ async function updateCharts(readings) {
     console.log('Checkbox checked:', checkbox?.checked);
     console.log('Config show_ideal_ranges:', userConfig?.show_ideal_ranges);
 
-    // Get ideal ranges based on user's age and gender
-    const idealRanges = userConfig
-        ? getIdealRanges(userConfig.age, userConfig.gender)
-        : getIdealRanges(30, 'male'); // Default values if no config
+    // Get ideal ranges from backend (automatically uses user's age and gender from config)
+    const idealRanges = await getIdealRanges();
 
     // Sort by timestamp ascending for charts
     const sortedReadings = [...readings].sort((a, b) =>

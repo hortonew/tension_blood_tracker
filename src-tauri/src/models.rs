@@ -2,6 +2,19 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Range {
+    pub min: u32,
+    pub max: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IdealRanges {
+    pub systolic_range: Range,
+    pub diastolic_range: Range,
+    pub pulse_range: Range,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Reading {
     pub id: String,
     pub systolic: u32,

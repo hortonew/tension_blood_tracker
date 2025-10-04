@@ -2,6 +2,7 @@ pub mod backup;
 pub mod config;
 pub mod db;
 pub mod export;
+pub mod health_ranges;
 pub mod models;
 pub mod readings;
 
@@ -9,7 +10,8 @@ pub use backup::*;
 pub use config::*;
 pub use db::{AppState, init_database};
 pub use export::*;
-pub use models::{Reading, UserConfig};
+pub use health_ranges::*;
+pub use models::{IdealRanges, Reading, UserConfig};
 pub use readings::*;
 use tauri::Manager; // bring trait for app.manage
 
@@ -26,6 +28,7 @@ pub fn run() {
             delete_reading,
             save_config,
             get_config,
+            get_ideal_ranges,
             export_to_csv,
             export_to_pdf,
             export_to_csv_android,
