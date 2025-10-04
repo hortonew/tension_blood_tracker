@@ -112,6 +112,13 @@ button.secondary:hover {
     background-color: var(--border);
 }
 
+button.active {
+    background-color: var(--accent);
+    color: var(--bg);
+    cursor: default;
+    pointer-events: none;
+}
+
 button.danger {
     background-color: #ef4444;
 }

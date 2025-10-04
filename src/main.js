@@ -126,6 +126,15 @@ function showReadingsView() {
     readingFormView.classList.add('hidden');
     configView.classList.add('hidden');
     statsView.classList.add('hidden');
+
+    // Update nav button states
+    document.getElementById('view-readings-btn').classList.add('active');
+    document.getElementById('view-readings-btn').classList.remove('secondary');
+    document.getElementById('view-stats-btn').classList.remove('active');
+    document.getElementById('view-stats-btn').classList.add('secondary');
+    document.getElementById('view-config-btn').classList.remove('active');
+    document.getElementById('view-config-btn').classList.add('secondary');
+
     loadReadings();
 }
 
@@ -134,6 +143,15 @@ function showConfigView() {
     readingFormView.classList.add('hidden');
     configView.classList.remove('hidden');
     statsView.classList.add('hidden');
+
+    // Update nav button states
+    document.getElementById('view-readings-btn').classList.remove('active');
+    document.getElementById('view-readings-btn').classList.add('secondary');
+    document.getElementById('view-stats-btn').classList.remove('active');
+    document.getElementById('view-stats-btn').classList.add('secondary');
+    document.getElementById('view-config-btn').classList.add('active');
+    document.getElementById('view-config-btn').classList.remove('secondary');
+
     loadConfig();
 }
 
@@ -142,6 +160,14 @@ async function showStatsView() {
     readingFormView.classList.add('hidden');
     configView.classList.add('hidden');
     statsView.classList.remove('hidden');
+
+    // Update nav button states
+    document.getElementById('view-readings-btn').classList.remove('active');
+    document.getElementById('view-readings-btn').classList.add('secondary');
+    document.getElementById('view-stats-btn').classList.add('active');
+    document.getElementById('view-stats-btn').classList.remove('secondary');
+    document.getElementById('view-config-btn').classList.remove('active');
+    document.getElementById('view-config-btn').classList.add('secondary');
 
     // Load config to set the checkbox state
     try {
